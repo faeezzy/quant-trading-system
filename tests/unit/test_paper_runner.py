@@ -2,6 +2,7 @@
 import pytest
 
 from quant.data.collectors.indodax_public import ExchangeError
+from quant.data.frames import load_frame
 from quant.database.candle_store import CandleStore
 from quant.execution.paper_broker import PaperBroker, PaperConfig
 from quant.runners import paper
@@ -106,7 +107,7 @@ def test_recent_gap_blocks_decision_but_old_gap_does_not(tmp_path):
 
 def test_stale_decision_day_fails_closed(env):
     store, broker, client = env
-    h4 = {s: paper.load_frame(store, s, "240") for s in paper.SYMBOLS}
+    h4 = {s: load_frame(store, s, "240") for s in paper.SYMBOLS}
     frames = daily_models.weekly_rotation(h4)
     bid = {s: 1_000_000.0 for s in paper.SYMBOLS}
     # pretend a full extra day has passed without new candles: decision day is no longer 'yesterday'

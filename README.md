@@ -35,6 +35,11 @@ Phase 0 (package + CI) and Phase 1 (core fixes). Details and rationale:
 - Defaults keep the original numbers reproducible: `same_bar_rotation=False`, `cooldown=0`, `sizing=fixed_fractional`.
 
 ## Strategy research status (2026-11-19)
+
+> **Status of the numbers below:** they predate the parity fix, the experiment ledger and the block bootstrap (see the revision log).
+> Re-run `python -m scripts.research_d2` on your own data before relying on them. The p-value quoted below used an i.i.d. bootstrap
+> and was not adjusted for the 17 variants tried; the new report adds a stationary-bootstrap p and a Sidak adjustment over every
+> variant in the ledger (the adjustment is deliberately conservative: sizing variants share the same trades but each counts as a trial).
 17 pre-declared variants were tested on INDODAX data with conservative fills and full costs.
 - Rejected: Donchian breakout (15m/1H/4H), daily SMA200 trend, 4H mean reversion, and three Fear & Greed sentiment rules.
 - **PROMISING: D2 weekly momentum rotation on BTC/ETH** (`quant/signals/daily_models.py`, params lookback 28 / SMA100 / 3×ATR stop):
@@ -44,6 +49,20 @@ Phase 0 (package + CI) and Phase 1 (core fixes). Details and rationale:
   - Weak years: 2022 and 2026.
   - Not CANDIDATE under spec 12.4, because 75 trades is fewer than 200 (low turnover by design).
   - At 0.25% risk it makes about 1.3%/yr with max DD about 3%. Sharpe is about 1.1 at any risk level.
+
+## Phase 2: honest research tooling
+```bash
+python -m scripts.research_d2 [--db data/historical/candles.db] [--ledger data/research_ledger.db]
+```
+Runs D2 under the legacy and the runner-equivalent execution, a cooldown grid, a risk/vol-target sizing table, buy-and-hold and
+SMA100-filter benchmarks over the same window, and a fee/slippage x2 stress. Output: `reports/research_d2_<UTC>.{md,json}`.
+- `quant/research/ledger.py`: every variant is **declared before it runs**; re-running the same (name, params) is not a new trial,
+  changing a param is. The 17 pre-ledger variants are carried as `LEGACY_VARIANTS`.
+- `quant/research/stats.py`: stationary bootstrap with block lengths 1/4/8 (b=1 is the old i.i.d. result); the verdict uses the worst block
+  and the trial-adjusted p. PROMISING needs n>=40, PF>1.3, both halves positive, adjusted p<0.05, positive without top-3 trades, >=60% positive years.
+- Compare the strategy to the benchmarks at **equal volatility**, not equal capital: with the draft sizing the strategy is mostly in cash.
+- Running it needs the candle DB (`scripts.backfill`), which requires network access to INDODAX. The numbers it printed during development came from
+  synthetic data and prove the mechanics only.
 
 ## Paper trading (D2, UNVALIDATED LIVE)
 ```bash

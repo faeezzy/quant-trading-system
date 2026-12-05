@@ -23,6 +23,7 @@ import pandas as pd
 from quant.costs import fee_pct
 from quant.data.collectors.historical import backfill, update
 from quant.data.collectors.indodax_public import ExchangeError
+from quant.data.frames import load_frame
 from quant.data.validators.market import validate_book, validate_for_decision
 from quant.database.candle_store import CandleStore
 from quant.execution.paper_broker import PaperBroker, PaperConfig
@@ -41,13 +42,6 @@ class RunReport:
     target: str | None = None
     notes: list[str] = field(default_factory=list)
     books: dict[str, Any] = field(default_factory=dict)
-
-
-def load_frame(store: CandleStore, sym: str, tf: str) -> pd.DataFrame:
-    df = pd.DataFrame(store.load(sym, tf)).rename(columns=str.lower).rename(columns={"time": "open_time"})
-    for col in ("open", "high", "low", "close", "volume"):
-        df[col] = df[col].astype(float)
-    return df
 
 
 def build_paper_config(risk: dict, exch: dict, pairs: list[dict]) -> PaperConfig:

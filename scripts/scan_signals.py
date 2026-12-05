@@ -18,6 +18,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from quant.data.frames import load_frame as load
 from quant.database.candle_store import CandleStore
 from quant.signals.trend_breakout import Costs, Params, generate
 
@@ -30,13 +31,6 @@ COSTS = {
     "maker_entry": Costs(entry_fee_pct=0.1, exit_fee_pct=0.2, spread_pct=0.05, slippage_pct=0.03),
 }
 CONDS = ["warm", "c_trend", "c_adx", "c_not_abnormal_vol", "c_breakout", "c_volume", "c_has_market", "c_rr"]
-
-
-def load(store: CandleStore, sym: str, tf: str) -> pd.DataFrame:
-    df = pd.DataFrame(store.load(sym, tf)).rename(columns=str.lower).rename(columns={"time": "open_time"})
-    for col in ("open", "high", "low", "close", "volume"):
-        df[col] = df[col].astype(float)
-    return df
 
 
 def params_from_cfg() -> Params:

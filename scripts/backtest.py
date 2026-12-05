@@ -22,18 +22,14 @@ import pandas as pd
 import yaml
 
 from quant.backtest.engine import BTConfig, metrics, run
+from quant.costs import CORE, RESEARCH_ALT_MAKER, RESEARCH_ALT_TAKER, RESEARCH_MAKER, RESEARCH_TAKER
 from quant.database.candle_store import CandleStore
-from quant.signals.trend_breakout import Costs, generate, resample_daily
+from quant.signals.trend_breakout import generate, resample_daily
 from scripts.scan_signals import load, params_from_cfg
 
 ROOT = Path(__file__).resolve().parents[1]
 
-TAKER = Costs(entry_fee_pct=0.2, exit_fee_pct=0.2, spread_pct=0.1, slippage_pct=0.05)
-MAKER = Costs(entry_fee_pct=0.1, exit_fee_pct=0.2, spread_pct=0.1, slippage_pct=0.05)
-# Alts: conservative ASSUMPTION (wider spread, more slippage) until measured per pair.
-ALT_TAKER = replace(TAKER, spread_pct=0.3, slippage_pct=0.1)
-ALT_MAKER = replace(MAKER, spread_pct=0.3, slippage_pct=0.1)
-CORE = {"BTCIDR", "ETHIDR"}
+TAKER, MAKER, ALT_TAKER, ALT_MAKER = RESEARCH_TAKER, RESEARCH_MAKER, RESEARCH_ALT_TAKER, RESEARCH_ALT_MAKER
 
 # name, sig tf, regime tf, rr_mode, floor|target, entry, exit, trail_atr, max_hold_hours
 SETS = {

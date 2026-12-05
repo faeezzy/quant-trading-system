@@ -16,9 +16,10 @@ import pandas as pd
 import yaml
 
 from quant.backtest.engine import BTConfig, metrics, run
+from quant.costs import research_costs
 from quant.database.candle_store import CandleStore
 from quant.signals import daily_models
-from scripts.backtest import ALT_MAKER, ALT_TAKER, CORE, MAKER, TAKER, frames_for
+from scripts.backtest import MAKER, frames_for
 from scripts.scan_signals import load, params_from_cfg
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +36,7 @@ V3 = [
 
 
 def costs_of(entry):
-    return lambda s: (MAKER if entry == "maker" else TAKER) if s in CORE else (ALT_MAKER if entry == "maker" else ALT_TAKER)
+    return lambda s: research_costs(entry, s)
 
 
 def evaluate(frames, entry, stop, hold):

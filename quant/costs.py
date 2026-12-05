@@ -7,6 +7,8 @@ Exits are always charged the taker rate (conservative, matches the draft's assum
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from quant.signals.trend_breakout import Costs
 
 
@@ -25,3 +27,25 @@ def costs_from_pair(pair: dict, *, entry: str = "taker", spread_pct: float = 0.1
     entry_fee = fee_pct(pair, entry, measured_maker_pct if entry == "maker" else measured_taker_pct)
     exit_fee = fee_pct(pair, "taker", measured_taker_pct)
     return Costs(entry_fee_pct=entry_fee, exit_fee_pct=exit_fee, spread_pct=spread_pct, slippage_pct=slippage_pct)
+
+
+# --- Research defaults (documented ASSUMPTIONS used when no live pair metadata is available) ---------------------
+# Core pairs: 0.2% taker / 0.1% maker fee, 0.1% spread, 0.05% slippage per side. Alts: wider spread/slippage until measured.
+RESEARCH_TAKER = Costs(entry_fee_pct=0.2, exit_fee_pct=0.2, spread_pct=0.1, slippage_pct=0.05)
+RESEARCH_MAKER = Costs(entry_fee_pct=0.1, exit_fee_pct=0.2, spread_pct=0.1, slippage_pct=0.05)
+RESEARCH_ALT_TAKER = replace(RESEARCH_TAKER, spread_pct=0.3, slippage_pct=0.1)
+RESEARCH_ALT_MAKER = replace(RESEARCH_MAKER, spread_pct=0.3, slippage_pct=0.1)
+CORE = frozenset({"BTCIDR", "ETHIDR"})
+
+
+def research_costs(entry: str, symbol: str) -> Costs:
+    """Cost assumptions for backtests (entry 'taker'|'maker'; core pairs vs alts)."""
+    if symbol in CORE:
+        return RESEARCH_MAKER if entry == "maker" else RESEARCH_TAKER
+    return RESEARCH_ALT_MAKER if entry == "maker" else RESEARCH_ALT_TAKER
+
+
+def scale_costs(c: Costs, fee: float = 1.0, slippage: float = 1.0, spread: float = 1.0) -> Costs:
+    """Stress a cost model (e.g. fees x2). Fees, spread and slippage scale independently."""
+    return Costs(entry_fee_pct=c.entry_fee_pct * fee, exit_fee_pct=c.exit_fee_pct * fee,
+                 spread_pct=c.spread_pct * spread, slippage_pct=c.slippage_pct * slippage)
