@@ -8,7 +8,7 @@ bash scripts/env_check.sh                 # environment assessment (changes noth
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"                   # runtime pins for reproducible installs: requirements.lock
 ruff check quant scripts tests && mypy    # lint + types (also run in CI)
-python -m pytest -q                       # expect: 170 passed (all offline)
+python -m pytest -q                       # expect: 178 passed (all offline)
 python -m scripts.check_markets           # live public data, BTCIDR + ETHIDR
 ```
 Exit codes: `0` all markets valid · `1` a market is DISABLED (see `!` lines) · `2` exchange unreachable.
@@ -141,6 +141,17 @@ liquidity (a gap fills at the market, worse than the stop). No deadman switch ye
 open orders, not positions, and this lane uses market orders). Drills covered by tests: timeout after accept,
 timeout and order lost, duplicate clientOrderId, restart with an open position, balance mismatch, partial sell, kill
 switch, blind watchdog.
+
+## Phase 3: the daily-trading lane (declared, NOT proven)
+`quant/research/daily_lane.py` declares three daily hypotheses in the ledger before any result is seen: trend pullback,
+RSI(2) reversion, volatility breakout (all flat within 24h, live taker costs, fees x2 stress, >= 40 trades).
+`python -m scripts.research_daily_lane` runs them on real 4H candles. **No real-data result exists yet** (sandbox has no
+INDODAX access); tests only prove the mechanics (declared-before-run, no look-ahead, 24h cap, noise gets REJECT).
+The repo's earlier research rejected every high-frequency variant after costs, so REJECT is the expected outcome.
+
+Promotion path: `scripts.promotion_check` -> `config/PROMOTION.json` (>= 30 paper days, expR > 0, realized slippage
+<= 1.5x model from your own minimum-size smoke test, zero CRITICAL incidents). `approved_by_owner` is only ever set by
+you, by hand; the file expires after 14 days and live start-up refuses without it.
 
 ## Safety
 - `.env` is git-ignored; `.env.example` has empty placeholders. No key is needed yet.

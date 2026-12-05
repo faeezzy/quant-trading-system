@@ -20,6 +20,7 @@ from quant.execution.guards import GateClosed, KillSwitch, LiveLimits, require_l
 from quant.execution.live_broker import IndodaxLiveBroker, LiveConfig
 from quant.execution.paper_broker import PaperBroker
 from quant.notify import TelegramNotifier
+from quant.research.promotion import promotion_problems
 from quant.runners.paper import build_paper_config
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +53,9 @@ def build(mode: str, pub: IndodaxPublicClient, exch: dict, risk: dict) -> tuple[
     if mode != "live":
         raise ValueError(f"unknown mode {mode!r}")
     require_live(confirm_file=ROOT / "config" / "LIVE_CONFIRMED")
+    problems = promotion_problems(ROOT / "config" / "PROMOTION.json")
+    if problems:
+        raise GateClosed("promotion gate: " + "; ".join(problems))
     base = exch["endpoints"]["tapi_v2_public_base"]
     clock = lambda: pub.server_time()["server_time"]          # noqa: E731
     read = IndodaxPrivateReadClient(base=base, server_time_ms=clock)
