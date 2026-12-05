@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "quant-trading-system"
 version = "0.2.0"
 description = "INDODAX spot quant research + paper/live trading system"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
   "requests>=2.32,<3",
   "PyYAML>=6.0,<7",
@@ -34,7 +34,7 @@ select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501", "E741", "B008", "E702", "E731"]  # E702/E731: compact research-script style; revisit when scripts move into quant/research
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 ignore_missing_imports = true
 check_untyped_defs = false
 files = ["quant"]

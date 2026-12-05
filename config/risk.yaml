@@ -19,3 +19,13 @@ sizing: fixed_fractional       # fixed_fractional | vol_target (quant/portfolio/
 target_vol_pct: 15             # annualised, used only when sizing: vol_target
 cooldown_days_after_stop: 0    # block new entries after a stop-out; choose from the Phase 2 report, not by feel
 flatten_on_halt: true          # drawdown halt also closes the open position
+
+# --- Phase 4: live lane caps (read by scripts/broker_factory.py; every value is a hard limit, not a target) ---
+live:
+  max_order_idr: 50000            # per order
+  max_total_notional_idr: 50000   # marked capital: the whole live lane never holds more than this
+  max_orders_per_day: 4
+  max_entries_per_day: 1
+  daily_loss_cap_idr: 5000
+  stop_trading_loss_pct: 30.0     # cumulative loss vs marked capital -> live disabled, back to paper
+  min_order_idr: 10000

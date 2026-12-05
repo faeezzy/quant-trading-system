@@ -26,7 +26,8 @@ from quant.data.collectors.indodax_public import ExchangeError
 from quant.data.frames import load_frame
 from quant.data.validators.market import validate_book, validate_for_decision
 from quant.database.candle_store import CandleStore
-from quant.execution.paper_broker import PaperBroker, PaperConfig
+from quant.execution.base import Broker
+from quant.execution.paper_broker import PaperConfig
 from quant.signals import daily_models
 from quant.signals.decision import decide, expected_last_day, is_fresh
 
@@ -72,7 +73,7 @@ def fetch_books(client, symbols: list[str], max_spread_pct: float):
     return bid, ask, metrics
 
 
-def check_stop(broker: PaperBroker, bid: dict[str, float]) -> dict | None:
+def check_stop(broker: Broker, bid: dict[str, float]) -> dict | None:
     pos = broker.position
     if pos and bid[pos["symbol"]] <= pos["stop"]:
         res = broker.sell(bid[pos["symbol"]], "stop")
@@ -103,7 +104,7 @@ def validated_frames(store: CandleStore, symbols: list[str], now: int) -> dict[s
     return daily_models.weekly_rotation(h4)
 
 
-def daily_decision(broker: PaperBroker, frames: dict[str, pd.DataFrame], bid: dict[str, float],
+def daily_decision(broker: Broker, frames: dict[str, pd.DataFrame], bid: dict[str, float],
                    ask: dict[str, float], now: int) -> tuple[str | None, str]:
     pos = broker.position
     target, day, atrs = decide(frames, pos["symbol"] if pos else None)
@@ -129,7 +130,7 @@ def daily_decision(broker: PaperBroker, frames: dict[str, pd.DataFrame], bid: di
     return target, action
 
 
-def run_once(*, client, store: CandleStore, broker: PaperBroker, exch_cfg: dict, now: int | None = None) -> RunReport:
+def run_once(*, client, store: CandleStore, broker: Broker, exch_cfg: dict, now: int | None = None) -> RunReport:
     now = int(time.time()) if now is None else now
     rep = RunReport()
     max_spread = exch_cfg["data_quality"]["max_spread_pct"]

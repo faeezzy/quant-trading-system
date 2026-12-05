@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from quant.execution.base import Broker
 from quant.portfolio.sizing import SizingConfig, order_notional
 
 SCHEMA = """
@@ -51,7 +52,7 @@ class PaperConfig:
     flatten_on_halt: bool = True         # drawdown halt also closes the open position (see enforce_halt)
 
 
-class PaperBroker:
+class PaperBroker(Broker):
     def __init__(self, db_path: str | Path, cfg: PaperConfig = PaperConfig()):
         self.cfg = cfg
         self.conn = sqlite3.connect(db_path)
@@ -73,6 +74,12 @@ class PaperBroker:
     def event(self, level: str, msg: str) -> None:
         with self.conn:
             self.conn.execute("INSERT INTO paper_events (ts, level, msg) VALUES (?,?,?)", (now_iso(), level, msg))
+
+    def reload(self) -> None:
+        """Re-read state written by another process (the watchdog and the daily job share one DB)."""
+        row = self.conn.execute("SELECT json FROM paper_state WHERE id=1").fetchone()
+        if row:
+            self.state = json.loads(row[0])
 
     # ---------- queries ----------
     @property

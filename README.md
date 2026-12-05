@@ -8,7 +8,7 @@ bash scripts/env_check.sh                 # environment assessment (changes noth
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"                   # runtime pins for reproducible installs: requirements.lock
 ruff check quant scripts tests && mypy    # lint + types (also run in CI)
-python -m pytest -q                       # expect: 77 passed (all offline)
+python -m pytest -q                       # expect: 170 passed (all offline)
 python -m scripts.check_markets           # live public data, BTCIDR + ETHIDR
 ```
 Exit codes: `0` all markets valid · `1` a market is DISABLED (see `!` lines) · `2` exchange unreachable.
@@ -114,9 +114,33 @@ quant/backtest/         engine.py           (bar-by-bar, conservative fills)
 quant/execution/        paper_broker.py     (SQLite-persistent paper broker)
 scripts/                research + runner entry points, run as `python -m scripts.<name>` from the repo root
 tests/unit/             77 tests, no network
-.github/workflows/      ci.yml              (ruff, mypy, pytest on 3.11 + 3.13)
+.github/workflows/      ci.yml              (ruff, mypy, pytest on 3.12 + 3.13; numpy 2.5 needs >=3.12, the earlier 3.11 leg could never install)
 ```
 Module renames from the first draft: `strategies/v3.py` -> `quant/signals/daily_models.py`, `strategies/v4.py` -> `quant/signals/fear_greed.py`, `backtesting/` -> `quant/backtest/`.
+
+## Phase 4: live execution layer (built, NOT armed)
+Nothing here has touched the real exchange: it was built from the official Trade API V2 docs and tested against an
+in-memory fake exchange. Network to INDODAX is blocked in the build sandbox, so **the first real order is a smoke test
+only you can run**, at the minimum notional (Rp10k), after the promotion gate in Phase 3.
+
+| Piece | File | What it guarantees |
+|---|---|---|
+| Write client | `quant/data/collectors/indodax_trade.py` | only POST/DELETE `/api/v2/order`; symbol allowlist; hard per-order cap; a POST is **never retried blindly** (timeout/5xx raise `AmbiguousOrderError`, you reconcile by `clientOrderId`) |
+| Live broker | `quant/execution/live_broker.py` | order journal written **before** sending; fills (real avg price, fee+tax) from `myTrades`; exits never blocked by limits; unresolved order => halt + alert, never a guess |
+| Gates + limits | `quant/execution/guards.py` | all three: `TRADING_MODE=live`, `IS_PRODUCTION_INSTANCE=true`, `config/LIVE_CONFIRMED` containing `I-ACCEPT-REAL-MONEY-RISK`; kill switch `touch config/KILL`; per-day entry/order/loss counters persisted in sqlite |
+| Watchdog | `scripts/watchdog.py`, `quant/runners/watchdog.py`, `deploy/quant-watchdog.service` | bid every 15 s, MARKET sell on stop/kill, heartbeat file, loud alert if blind with a position open |
+| Daily job | `scripts/daily_job.py` | the D2 decision once per UTC day (idempotent); stops are the watchdog's job, not the cron's |
+| Alerts | `quant/notify.py` | Telegram via `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`; silent no-op if unset |
+
+Live lane caps (`config/risk.yaml: live`): Rp50k marked capital, max 1 entry/day, daily loss cap Rp5k, cumulative loss
+>= 30% => live disabled and back to paper. Because risk-based sizing at Rp50k gives orders below the exchange minimum,
+live uses `fixed_notional`; the loss per stop is then ~9% of the order (3xATR), which is why the daily cap exists.
+
+Known limits: INDODAX has no native stop, so a stop is only as good as the watchdog's uptime and the market's
+liquidity (a gap fills at the market, worse than the stop). No deadman switch yet (the cancel-all endpoint only cancels
+open orders, not positions, and this lane uses market orders). Drills covered by tests: timeout after accept,
+timeout and order lost, duplicate clientOrderId, restart with an open position, balance mismatch, partial sell, kill
+switch, blind watchdog.
 
 ## Safety
 - `.env` is git-ignored; `.env.example` has empty placeholders. No key is needed yet.

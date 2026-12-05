@@ -1,0 +1,23 @@
+# Install:  sudo cp deploy/quant-watchdog.service /etc/systemd/system/ && sudo systemctl enable --now quant-watchdog
+# Paper first. Switching to live means editing ExecStart to "--mode live" AFTER you have created config/LIVE_CONFIRMED
+# and set TRADING_MODE=live and IS_PRODUCTION_INSTANCE=true in .env (all three gates are checked at start-up).
+[Unit]
+Description=Quant stop watchdog (INDODAX synthetic stop)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=quant
+WorkingDirectory=/home/quant/quant-trading-system
+ExecStart=/home/quant/quant-trading-system/.venv/bin/python -m scripts.watchdog --mode paper --interval 15
+Restart=always
+RestartSec=5
+# a refused start (gates closed, unsafe key) exits 3: do not hot-loop on it
+RestartPreventExitStatus=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/quant/quant-trading-system/data /home/quant/quant-trading-system/logs /home/quant/quant-trading-system/config
+
+[Install]
+WantedBy=multi-user.target
