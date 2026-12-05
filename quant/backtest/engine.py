@@ -1,7 +1,7 @@
 """Bar-by-bar portfolio backtester (spec Part 12) — long-only spot, max 1 concurrent position.
 
 Purpose:  simulate the baseline strategy with realistic, CONSERVATIVE execution and spec risk rules.
-Inputs:   {symbol: DataFrame from strategies.trend_breakout.generate()} on a common bar grid,
+Inputs:   {symbol: DataFrame from quant.signals.trend_breakout.generate()} on a common bar grid,
           BTConfig (capital, risk, exits, costs, entry type).
 Outputs:  BTResult(trades DataFrame, equity Series, events list).
 
@@ -29,11 +29,12 @@ Tests:    tests/unit/test_backtest.py
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from strategies.trend_breakout import Costs
+from quant.signals.trend_breakout import Costs
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,7 @@ def run(frames: dict[str, pd.DataFrame], cfg: BTConfig) -> BTResult:
     cash = cfg.initial_equity
     pos = None          # dict
     pending = None      # dict
-    exit_next = False
+    exit_next: str | None = None
     trades, equity, events = [], np.empty(len(times)), []
     peak = cfg.initial_equity
     dd_breached = False
@@ -127,7 +128,7 @@ def run(frames: dict[str, pd.DataFrame], cfg: BTConfig) -> BTResult:
         if pos and exit_next:
             f, k = F[pos["sym"]], K[pos["sym"]]
             close_pos(i, f["open"][i] * (1 - k["half"] - k["slip"]), exit_next)
-            exit_next = False
+            exit_next = None
 
         # 2) pending entry
         if pending and pos is None:
@@ -205,7 +206,7 @@ def run(frames: dict[str, pd.DataFrame], cfg: BTConfig) -> BTResult:
 
 def metrics(res: BTResult, initial: float) -> dict:
     t, eq = res.trades, res.equity
-    out = {"trades": int(len(t))}
+    out: dict[str, Any] = {"trades": int(len(t))}
     dd = (eq.cummax() - eq)
     out["max_dd_idr"] = round(float(dd.max()), 0)
     out["max_dd_pct_initial"] = round(float(dd.max() / initial * 100), 2)

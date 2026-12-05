@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtesting.engine import BTConfig, metrics, run
-from strategies.trend_breakout import Costs
+from quant.backtest.engine import BTConfig, metrics, run
+from quant.signals.trend_breakout import Costs
 
 ZERO = Costs(0, 0, 0, 0)
 

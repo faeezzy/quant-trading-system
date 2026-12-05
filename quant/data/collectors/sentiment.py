@@ -6,7 +6,7 @@ Source:   GET https://api.alternative.me/fng/?limit=0&format=json  (public, no k
           Response: {"data": [{"value": "64", "value_classification": "Greed",
                                "timestamp": "1782950400", "time_until_update": "43200"}, ...]}
 Outputs:  table sentiment_fng(day_ts PK, value, classification, fetched_at) in the candle DB.
-No look-ahead rule (enforced by consumers, see strategies/v4.py): the value stamped day D is only
+No look-ahead rule (enforced by consumers, see quant/signals/fear_greed.py): the value stamped day D is only
           used from D+1 00:00 UTC onward (one full day lag), since its exact publish time is unknown.
 Failure:  network/HTTP errors -> raise; malformed rows are skipped and counted, never invented.
 Tests:    tests/unit/test_sentiment.py
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import requests
 
@@ -47,14 +47,15 @@ def parse(payload: dict) -> tuple[list[tuple[int, int, str]], int]:
 
 def fetch(session: requests.Session | None = None, timeout: float = 20) -> dict:
     s = session or requests.Session()
-    resp = s.get(URL, params={"limit": 0, "format": "json"}, timeout=timeout)
+    params: dict[str, str | int] = {"limit": 0, "format": "json"}
+    resp = s.get(URL, params=params, timeout=timeout)
     resp.raise_for_status()
     return resp.json()
 
 
 def store(conn: sqlite3.Connection, rows: list[tuple[int, int, str]]) -> int:
     conn.executescript(SCHEMA)
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = datetime.now(UTC).isoformat(timespec="seconds")
     with conn:
         conn.executemany("INSERT OR REPLACE INTO sentiment_fng VALUES (?,?,?,?)", [(*r, now) for r in rows])
     return len(rows)

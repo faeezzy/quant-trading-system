@@ -2,7 +2,7 @@
 import pytest
 import requests
 
-from data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
+from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
 
 
 class FakeResp:

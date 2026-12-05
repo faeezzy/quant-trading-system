@@ -61,7 +61,7 @@ class IndodaxPublicClient:
         self._last_call = 0.0
 
     @classmethod
-    def from_config(cls, cfg: dict) -> "IndodaxPublicClient":
+    def from_config(cls, cfg: dict) -> IndodaxPublicClient:
         ep, http = cfg["endpoints"], cfg["http"]
         return cls(
             legacy_base=ep["legacy_public_base"],
@@ -105,7 +105,7 @@ class IndodaxPublicClient:
             body = resp.json()
         except ValueError:
             raise ExchangeError(f"non-JSON response from {url} (HTTP {resp.status_code}): {resp.text[:200]!r}",
-                                status=resp.status_code)
+                                status=resp.status_code) from None
         if resp.status_code >= 400:
             msg = body.get("msg") if isinstance(body, dict) else None
             raise ExchangeError(f"HTTP {resp.status_code}: {msg or body}", status=resp.status_code,

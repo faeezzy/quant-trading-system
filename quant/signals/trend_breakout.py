@@ -21,7 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from indicators.core import adx, atr, donchian_high, ema, sma
+from quant.indicators.core import adx, atr, donchian_high, ema, sma
 
 TF_SEC = {"15": 900, "60": 3600, "240": 14400, "1D": 86400}
 

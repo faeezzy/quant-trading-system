@@ -18,8 +18,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from indicators.core import atr, sma
-from strategies.trend_breakout import resample_daily
+from quant.indicators.core import atr, sma
+from quant.signals.trend_breakout import resample_daily
 
 
 def rsi(close: pd.Series, n: int = 2) -> pd.Series:

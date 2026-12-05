@@ -1,6 +1,6 @@
 """Backfill/store tests with a fake exchange that holds a finite synthetic history."""
-from data.collectors.historical import backfill, update
-from database.candle_store import CandleStore
+from quant.data.collectors.historical import backfill, update
+from quant.database.candle_store import CandleStore
 
 STEP = 900
 NOW = 1_700_000_000 - (1_700_000_000 % STEP) + 120   # 2 min into an open candle

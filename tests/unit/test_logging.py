@@ -1,4 +1,4 @@
-from core.logging_setup import redact
+from quant.core.logging_setup import redact
 
 
 def test_redacts_key_value_secrets():

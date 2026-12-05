@@ -8,30 +8,29 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.backtest.engine import BTConfig, metrics, run
+from quant.database.candle_store import CandleStore
+from quant.signals import daily_models
+from scripts.backtest import ALT_MAKER, ALT_TAKER, CORE, MAKER, TAKER, frames_for
+from scripts.scan_signals import load, params_from_cfg
 
-from backtesting.engine import BTConfig, metrics, run  # noqa: E402
-from database.candle_store import CandleStore  # noqa: E402
-from scripts.backtest import ALT_MAKER, ALT_TAKER, CORE, MAKER, TAKER, frames_for  # noqa: E402
-from scripts.scan_signals import load, params_from_cfg  # noqa: E402
-from strategies import v3  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 PRIOR_VARIANTS = 11
 # name, builder, universe, entry, stop_atr, max_hold_bars
 V3 = [
-    ("D1_daily_trend", v3.daily_trend, "core", "taker", 3.0, 10_000),
-    ("D1_daily_trend", v3.daily_trend, "research", "taker", 3.0, 10_000),
-    ("D2_weekly_rotation", v3.weekly_rotation, "research", "taker", 3.0, 10_000),
-    ("D3_mr_4h_uptrend", v3.mr_4h_uptrend, "core", "maker", 2.0, 60),
-    ("D3_mr_4h_uptrend", v3.mr_4h_uptrend, "research", "maker", 2.0, 60),
+    ("D1_daily_trend", daily_models.daily_trend, "core", "taker", 3.0, 10_000),
+    ("D1_daily_trend", daily_models.daily_trend, "research", "taker", 3.0, 10_000),
+    ("D2_weekly_rotation", daily_models.weekly_rotation, "research", "taker", 3.0, 10_000),
+    ("D3_mr_4h_uptrend", daily_models.mr_4h_uptrend, "core", "maker", 2.0, 60),
+    ("D3_mr_4h_uptrend", daily_models.mr_4h_uptrend, "research", "maker", 2.0, 60),
 ]
 
 
@@ -75,15 +74,15 @@ def main() -> int:
     uni = {"core": [m["symbol"] for m in cfg["markets"]], "research": [m["symbol"] for m in cfg["research_markets"]]}
     h4 = {s: load(store, s, "240") for s in uni["research"] if store.bounds(s, "240")[2] > 0}
     h1 = {s: load(store, s, "60") for s in uni["core"] if store.bounds(s, "60")[2] > 0}
-    stamp = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    stamp = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     rep: dict = {"generated_at_utc": stamp, "benchmark": {}, "diagnostics": {}, "v3": []}
 
     # --- benchmark
     print("== buy & hold (one round trip of costs) ==")
-    d1 = v3.daily_trend({s: h4[s] for s in h4})
+    d1 = daily_models.daily_trend({s: h4[s] for s in h4})
     warm = int(d1[next(iter(d1))].dropna(subset=["atr"]).loc[lambda x: x["signal"] | x["exit_signal"], "open_time"].min())
     for label, start in (("full period", None), ("from SMA200 warm-up", warm)):
-        bh = v3.buy_and_hold(h4, start_time=start)
+        bh = daily_models.buy_and_hold(h4, start_time=start)
         rep["benchmark"][label] = bh
         print(f"  {label:<20} " + "  ".join(f"{s.replace('IDR', '')} {v:+.1f}%" for s, v in bh.items()))
 

@@ -1,6 +1,6 @@
 """Validator tests. Fixtures are synthetic, shaped after the documented response formats —
 they are NOT real market data."""
-from data.validators import market as v
+from quant.data.validators import market as v
 
 NOW = 1_700_000_000 - (1_700_000_000 % 900) + 60  # 1 min into an open 15m candle
 

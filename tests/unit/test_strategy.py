@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from strategies.trend_breakout import Costs, Params, generate
+from quant.signals.trend_breakout import Costs, Params, generate
 
 
 def frame(n, step, start=0, drift=0.0, seed=0, vol=1.0):
@@ -70,7 +70,7 @@ def test_cost_floor_mode_filters_by_stop_distance():
 
 
 def test_resample_daily_keeps_only_complete_days():
-    from strategies.trend_breakout import resample_daily
+    from quant.signals.trend_breakout import resample_daily
     h4 = frame(6 * 5 + 3, 14400, start=0)          # 5 full days + half a day
     d = resample_daily(h4)
     assert len(d) == 5 and (d["open_time"] % 86400 == 0).all()

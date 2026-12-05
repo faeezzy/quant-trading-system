@@ -12,25 +12,24 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.core.logging_setup import setup_logging
+from quant.data.collectors.historical import backfill, update
+from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
+from quant.data.validators.market import TF_SECONDS, validate_candles
+from quant.database.candle_store import CandleStore
 
-from core.logging_setup import setup_logging  # noqa: E402
-from data.collectors.historical import backfill, update  # noqa: E402
-from data.collectors.indodax_public import ExchangeError, IndodaxPublicClient  # noqa: E402
-from data.validators.market import TF_SECONDS, validate_candles  # noqa: E402
-from database.candle_store import CandleStore  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 TFS = ("15", "60", "240")
 
 
 def iso(t: int | None) -> str:
-    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M") if t else "-"
+    return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%d %H:%M") if t else "-"
 
 
 def quality(store: CandleStore, symbol: str, tf: str, now_s: int) -> dict:
@@ -88,7 +87,7 @@ def main() -> int:
                       f"{'  (reached start of exchange history)' if res.reached_history_start else ''}"
                       f"  {time.time() - t0:.0f}s")
 
-    report = {"generated_at_utc": datetime.now(timezone.utc).isoformat(), "requested_years": a.years, "series": {}}
+    report = {"generated_at_utc": datetime.now(UTC).isoformat(), "requested_years": a.years, "series": {}}
     all_ok = True
     print("\n== data quality ==")
     for m in markets:
@@ -102,7 +101,7 @@ def main() -> int:
                 print(f"      gap after {g['after']}: {g['missing_bars']} bars")
             for i in q["issues"][:3]:
                 print(f"      ! {i}")
-    out = ROOT / "reports" / f"data_quality_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
+    out = ROOT / "reports" / f"data_quality_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2))
     print(f"\nreport: {out}")

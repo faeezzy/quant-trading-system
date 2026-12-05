@@ -1,10 +1,13 @@
 """Private client tests — no network, fake credentials only."""
 import pytest
 
-from data.collectors.indodax_private import (
-    READ_ONLY_PATHS, IndodaxPrivateReadClient, check_permissions, sign,
+from quant.data.collectors.indodax_private import (
+    READ_ONLY_PATHS,
+    IndodaxPrivateReadClient,
+    check_permissions,
+    sign,
 )
-from data.collectors.indodax_public import ExchangeError
+from quant.data.collectors.indodax_public import ExchangeError
 from scripts.check_account import fee_summary
 
 

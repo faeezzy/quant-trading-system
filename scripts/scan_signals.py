@@ -12,17 +12,16 @@ from __future__ import annotations
 import json
 import sys
 from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.database.candle_store import CandleStore
+from quant.signals.trend_breakout import Costs, Params, generate
 
-from database.candle_store import CandleStore  # noqa: E402
-from strategies.trend_breakout import Costs, Params, generate  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 VARIANTS = [("15", "60"), ("60", "240")]
 COSTS = {
@@ -60,7 +59,7 @@ def main() -> int:
     store = CandleStore(ROOT / "data" / "historical" / "candles.db")
     base = params_from_cfg()
     targets = sorted({base.target_atr_mult, 4.0})
-    report: dict = {"generated_at_utc": datetime.now(timezone.utc).isoformat(), "params": asdict(base),
+    report: dict = {"generated_at_utc": datetime.now(UTC).isoformat(), "params": asdict(base),
                     "costs": {k: {**asdict(v), "round_trip_pct": v.round_trip_pct} for k, v in COSTS.items()},
                     "results": {}}
     print(f"params: {asdict(base)}\n")
@@ -95,7 +94,7 @@ def main() -> int:
                 print(f"{key:<36} cost {costs.round_trip_pct:.2f}%  ATR med {r['median_atr_pct']:.3f}% "
                       f"need >={r['needed_atr_pct']}% ({r['pct_bars_atr_enough']}% of bars)  "
                       f"breakouts {funnel['c_breakout']}  SIGNALS {r['signals']} {r['per_year']}")
-    out_path = ROOT / "reports" / f"signal_scan_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
+    out_path = ROOT / "reports" / f"signal_scan_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
     out_path.parent.mkdir(exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2))
     print(f"report: {out_path}")

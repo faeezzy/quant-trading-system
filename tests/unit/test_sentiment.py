@@ -1,6 +1,6 @@
 import sqlite3
 
-from data.collectors import sentiment
+from quant.data.collectors import sentiment
 
 
 def test_parse_and_store_roundtrip():

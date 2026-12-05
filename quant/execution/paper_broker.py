@@ -15,8 +15,9 @@ from __future__ import annotations
 import json
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS paper_state (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
@@ -28,7 +29,7 @@ CREATE TABLE IF NOT EXISTS paper_events (id INTEGER PRIMARY KEY AUTOINCREMENT, t
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass(frozen=True)
@@ -50,7 +51,7 @@ class PaperBroker:
         self.conn.executescript(SCHEMA)
         row = self.conn.execute("SELECT json FROM paper_state WHERE id=1").fetchone()
         if row is None:
-            self.state = {"cash": cfg.initial_equity, "position": None, "last_decision_day": None,
+            self.state: dict[str, Any] = {"cash": cfg.initial_equity, "position": None, "last_decision_day": None,
                           "peak_equity": cfg.initial_equity, "halted": False, "created": now_iso()}
             self._save()
         else:

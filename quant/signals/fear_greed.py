@@ -16,8 +16,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from indicators.core import atr, sma
-from strategies.trend_breakout import resample_daily
+from quant.indicators.core import atr, sma
+from quant.signals.trend_breakout import resample_daily
 
 
 def _with_fng(h4: pd.DataFrame, fng: pd.DataFrame) -> pd.DataFrame:

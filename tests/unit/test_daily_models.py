@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from strategies.v3 import buy_and_hold, daily_trend, mr_4h_uptrend, rsi, weekly_rotation
+from quant.signals.daily_models import buy_and_hold, daily_trend, mr_4h_uptrend, rsi, weekly_rotation
 
 
 def h4(n_days=400, drift=0.0, seed=0, start=0):

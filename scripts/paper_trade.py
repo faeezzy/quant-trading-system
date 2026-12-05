@@ -18,24 +18,23 @@ import fcntl
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 import yaml
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.core.logging_setup import setup_logging
+from quant.data.collectors.historical import backfill, update
+from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
+from quant.data.validators.market import validate_book
+from quant.database.candle_store import CandleStore
+from quant.execution.paper_broker import PaperBroker, PaperConfig
+from quant.signals import daily_models
+from scripts.scan_signals import load
 
-from core.logging_setup import setup_logging  # noqa: E402
-from data.collectors.historical import backfill, update  # noqa: E402
-from data.collectors.indodax_public import ExchangeError, IndodaxPublicClient  # noqa: E402
-from data.validators.market import validate_book  # noqa: E402
-from database.candle_store import CandleStore  # noqa: E402
-from execution.paper_broker import PaperBroker, PaperConfig  # noqa: E402
-from scripts.scan_signals import load  # noqa: E402
-from strategies import v3  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 SYMBOLS = ["BTCIDR", "ETHIDR"]
 WARMUP_DAYS = 260
@@ -74,7 +73,7 @@ def main() -> int:
         initial_equity=risk["initial_capital_idr"], max_allocation=risk["max_active_allocation_idr"],
         risk_pct=risk["risk_per_trade_pct"], max_dd_pct_initial=risk["max_drawdown_pct_of_initial"]))
     now = int(time.time())
-    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
     # 3) data + live books (NO VERIFIED DATA = NO TRADE)
     books, bid, ask = {}, {}, {}
@@ -108,7 +107,7 @@ def main() -> int:
     # 5) daily decision, once per completed day
     h4 = {s: load(store, s, "240") for s in SYMBOLS}
     h4 = {s: d[d["open_time"] >= now - WARMUP_DAYS * 86400].reset_index(drop=True) for s, d in h4.items()}
-    frames = v3.weekly_rotation(h4)
+    frames = daily_models.weekly_rotation(h4)
     target, day, atrs = decide(frames, pos["symbol"] if pos else None)
     action = "none"
     if broker.state["last_decision_day"] != day:
@@ -123,7 +122,7 @@ def main() -> int:
             action += (f"{sep}BUY {target} qty {p['qty']:.8f} @ {p['entry']:,.0f} stop {p['stop']:,.0f}" if p
                        else f"{sep}buy {target} skipped (see paper_events)")
         broker.set_last_decision_day(day)
-        broker.event("INFO", f"decision for day {datetime.fromtimestamp(day, timezone.utc):%Y-%m-%d}: target={target} action={action}")
+        broker.event("INFO", f"decision for day {datetime.fromtimestamp(day, UTC):%Y-%m-%d}: target={target} action={action}")
 
     # 6) mark + report
     eq = broker.mark(bid)

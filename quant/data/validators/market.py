@@ -102,7 +102,7 @@ def validate_candles(candles: list[dict], tf: str, now_s: int) -> ValidationResu
     for c in candles:
         t = c.get("Time")
         o, h, l, cl, v = (_dec(c.get(k)) for k in ("Open", "High", "Low", "Close", "Volume"))
-        if not isinstance(t, int) or None in (o, h, l, cl, v):
+        if not isinstance(t, int) or o is None or h is None or l is None or cl is None or v is None:
             r.fail(f"malformed candle: {c}")
             continue
         if min(o, h, l, cl) <= 0:
@@ -119,7 +119,7 @@ def validate_candles(candles: list[dict], tf: str, now_s: int) -> ValidationResu
     if times != sorted(times):
         r.fail("candles not in chronological order")
     uniq = sorted(set(times))
-    missing = sum((b - a) // step - 1 for a, b in zip(uniq, uniq[1:]) if b - a > step)
+    missing = sum((b - a) // step - 1 for a, b in zip(uniq, uniq[1:], strict=False) if b - a > step)
     if missing:
         r.fail(f"missing candles: {missing}")
     closed = [t for t in uniq if t + step <= now_s]

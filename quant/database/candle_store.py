@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 SCHEMA = """
@@ -44,7 +44,7 @@ class CandleStore:
 
     def upsert(self, symbol: str, tf: str, candles: list[dict]) -> int:
         """Insert or replace. Returns number of rows written. Single transaction."""
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now = datetime.now(UTC).isoformat(timespec="seconds")
         rows = [(symbol, tf, int(c["Time"]), str(c["Open"]), str(c["High"]), str(c["Low"]),
                  str(c["Close"]), str(c["Volume"]), now) for c in candles]
         with self.conn:

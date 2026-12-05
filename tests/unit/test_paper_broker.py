@@ -1,8 +1,7 @@
-import numpy as np
 import pandas as pd
 import pytest
 
-from execution.paper_broker import PaperBroker, PaperConfig
+from quant.execution.paper_broker import PaperBroker, PaperConfig
 from scripts.paper_trade import decide
 
 

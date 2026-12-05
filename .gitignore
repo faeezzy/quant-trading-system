@@ -36,3 +36,6 @@ reports/private/
 # paper trading runtime
 data/paper.db
 paper_trade.lock
+
+# pinned dependency lock must be tracked (overrides *.lock above)
+!requirements.lock

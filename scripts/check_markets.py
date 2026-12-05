@@ -12,17 +12,16 @@ import json
 import logging
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.core.logging_setup import setup_logging
+from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
+from quant.data.validators import market as v
 
-from core.logging_setup import setup_logging  # noqa: E402
-from data.collectors.indodax_public import ExchangeError, IndodaxPublicClient  # noqa: E402
-from data.validators import market as v  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 log = logging.getLogger("check_markets")
 
@@ -32,7 +31,7 @@ def run() -> int:
     cfg = yaml.safe_load((ROOT / "config" / "exchange.yaml").read_text())
     dq = cfg["data_quality"]
     client = IndodaxPublicClient.from_config(cfg)
-    report: dict = {"generated_at_utc": datetime.now(timezone.utc).isoformat(), "markets": {}}
+    report: dict = {"generated_at_utc": datetime.now(UTC).isoformat(), "markets": {}}
 
     try:
         st = client.server_time()
@@ -79,7 +78,7 @@ def run() -> int:
 
     out_dir = ROOT / "reports"
     out_dir.mkdir(exist_ok=True)
-    out = out_dir / f"market_check_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
+    out = out_dir / f"market_check_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
     out.write_text(json.dumps(report, indent=2, default=str))
 
     print(f"clock skew: {clock.metrics['clock_skew_s']}s  {'OK' if clock.ok else 'FAIL ' + '; '.join(clock.issues)}")

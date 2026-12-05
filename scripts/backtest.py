@@ -15,19 +15,18 @@ import json
 import sys
 import time
 from dataclasses import asdict, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.backtest.engine import BTConfig, metrics, run
+from quant.database.candle_store import CandleStore
+from quant.signals.trend_breakout import Costs, generate, resample_daily
+from scripts.scan_signals import load, params_from_cfg
 
-from backtesting.engine import BTConfig, metrics, run  # noqa: E402
-from database.candle_store import CandleStore  # noqa: E402
-from scripts.scan_signals import load, params_from_cfg  # noqa: E402
-from strategies.trend_breakout import Costs, generate, resample_daily  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 TAKER = Costs(entry_fee_pct=0.2, exit_fee_pct=0.2, spread_pct=0.1, slippage_pct=0.05)
 MAKER = Costs(entry_fee_pct=0.1, exit_fee_pct=0.2, spread_pct=0.1, slippage_pct=0.05)
@@ -79,7 +78,6 @@ def main() -> int:
     a = ap.parse_args()
 
     cfg = yaml.safe_load((ROOT / "config" / "exchange.yaml").read_text())
-    strat = yaml.safe_load((ROOT / "config" / "strategy.yaml").read_text())
     markets = cfg["research_markets"] if a.universe == "research" else cfg["markets"]
     store = CandleStore(ROOT / "data" / "historical" / "candles.db")
     data: dict = {}
@@ -94,7 +92,7 @@ def main() -> int:
         print(f"no 4H data for {missing}: run  python -m scripts.backfill --research --tfs 240")
     syms = [s for s in data if "240" in data[s]]
     base = params_from_cfg()
-    stamp = f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    stamp = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     report: dict = {"generated_at_utc": stamp, "set": a.set, "universe": a.universe, "variants": {}}
     print(f"universe {a.universe}: {syms}")
 

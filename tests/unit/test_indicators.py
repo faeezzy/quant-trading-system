@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from indicators.core import adx, atr, donchian_high, ema, sma, wilder
+from quant.indicators.core import adx, atr, donchian_high, ema, sma, wilder
 
 
 def ohlc(n=300, seed=0, drift=0.0):

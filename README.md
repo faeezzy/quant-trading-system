@@ -6,8 +6,9 @@ Status: **Milestone 1 verified live (2026-11-19). Phase 2: private read-only cli
 ```bash
 bash scripts/env_check.sh                 # environment assessment (changes nothing)
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest -q                       # expect: 20 passed
+pip install -e ".[dev]"                   # runtime pins for reproducible installs: requirements.lock
+ruff check quant scripts tests && mypy    # lint + types (also run in CI)
+python -m pytest -q                       # expect: 77 passed (all offline)
 python -m scripts.check_markets           # live public data, BTCIDR + ETHIDR
 ```
 Exit codes: `0` all markets valid · `1` a market is DISABLED (see `!` lines) · `2` exchange unreachable.
@@ -16,7 +17,7 @@ Each run writes `reports/market_check_<UTC>.json` with the raw exchange payloads
 ## Strategy research status (2026-11-19)
 17 pre-declared variants were tested on INDODAX data with conservative fills and full costs.
 - Rejected: Donchian breakout (15m/1H/4H), daily SMA200 trend, 4H mean reversion, and three Fear & Greed sentiment rules.
-- **PROMISING: D2 weekly momentum rotation on BTC/ETH** (`strategies/v3.py`, params lookback 28 / SMA100 / 3×ATR stop):
+- **PROMISING: D2 weekly momentum rotation on BTC/ETH** (`quant/signals/daily_models.py`, params lookback 28 / SMA100 / 3×ATR stop):
   - 2018-11 → 2026-11: 75 trades, PF 2.87, expR +0.57, bootstrap P(mean ≤ 0) = 0.002, positive without the top-3 trades, 6/8 years positive.
   - True out-of-sample (2018–2023, never seen when the rule was declared): expR +0.82.
   - All 30 neighbouring parameter sets are positive.
@@ -60,15 +61,22 @@ Fees and minimum order sizes come from the API on every run and are never hardco
 - Rate limits: legacy public 180/min, V2 public 300/min. The client throttles itself to about 120/min.
 - `/api/pairs` returns `trade_fee_percent_maker/taker` per pair, which can feed the fee model. Taxes are not in that field; check the `commission` in `GET /api/v2/myTrades` once private read-only access is in place (Phase 2).
 
-## Layout (Milestone 1)
+## Layout
 ```
-config/        exchange.yaml risk.yaml strategy.yaml settings.yaml
-core/          logging_setup.py    (JSON logs + secret redaction)
-data/collectors/indodax_public.py  (GET-only client: timeout, retry/backoff, throttle, error envelopes)
-data/validators/market.py          (pure validation functions)
-scripts/       env_check.sh  check_markets.py
-tests/unit/    20 tests, no network
+config/                 exchange.yaml risk.yaml strategy.yaml settings.yaml
+quant/core/             logging_setup.py    (JSON logs + secret redaction)
+quant/data/collectors/  indodax_public.py (GET-only), indodax_private.py (read-only), historical.py, sentiment.py
+quant/data/validators/  market.py           (pure validation functions)
+quant/database/         candle_store.py     (raw OHLCV, SQLite)
+quant/indicators/       core.py             (EMA, ATR, ADX, Donchian, SMA)
+quant/signals/          trend_breakout.py (v1/v2 baseline), daily_models.py (D1-D3 incl. D2 rotation), fear_greed.py (S1-S3)
+quant/backtest/         engine.py           (bar-by-bar, conservative fills)
+quant/execution/        paper_broker.py     (SQLite-persistent paper broker)
+scripts/                research + runner entry points, run as `python -m scripts.<name>` from the repo root
+tests/unit/             77 tests, no network
+.github/workflows/      ci.yml              (ruff, mypy, pytest on 3.11 + 3.13)
 ```
+Module renames from the first draft: `strategies/v3.py` -> `quant/signals/daily_models.py`, `strategies/v4.py` -> `quant/signals/fear_greed.py`, `backtesting/` -> `quant/backtest/`.
 
 ## Safety
 - `.env` is git-ignored; `.env.example` has empty placeholders. No key is needed yet.

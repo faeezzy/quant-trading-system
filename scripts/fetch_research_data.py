@@ -15,23 +15,22 @@ import shutil
 import sqlite3
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.core.logging_setup import setup_logging
+from quant.data.collectors import sentiment
+from quant.data.collectors.historical import backfill
+from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
+from quant.database.candle_store import CandleStore
 
-from core.logging_setup import setup_logging  # noqa: E402
-from data.collectors import sentiment  # noqa: E402
-from data.collectors.historical import backfill  # noqa: E402
-from data.collectors.indodax_public import ExchangeError, IndodaxPublicClient  # noqa: E402
-from database.candle_store import CandleStore  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def iso(t):
-    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d") if t else "-"
+    return datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%d") if t else "-"
 
 
 def main() -> int:

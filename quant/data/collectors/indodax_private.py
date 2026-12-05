@@ -33,7 +33,7 @@ from urllib.parse import urlencode
 
 import requests
 
-from data.collectors.indodax_public import RETRYABLE_STATUS, ExchangeError, IndodaxPublicClient
+from quant.data.collectors.indodax_public import RETRYABLE_STATUS, ExchangeError, IndodaxPublicClient
 
 log = logging.getLogger(__name__)
 

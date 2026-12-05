@@ -18,9 +18,9 @@ import logging
 import time
 from dataclasses import dataclass
 
-from data.collectors.indodax_public import IndodaxPublicClient
-from data.validators.market import TF_SECONDS
-from database.candle_store import CandleStore
+from quant.data.collectors.indodax_public import IndodaxPublicClient
+from quant.data.validators.market import TF_SECONDS
+from quant.database.candle_store import CandleStore
 
 log = logging.getLogger(__name__)
 

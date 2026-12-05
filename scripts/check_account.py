@@ -14,19 +14,18 @@ import logging
 import sys
 import time
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import yaml
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from quant.core.logging_setup import setup_logging
+from quant.data.collectors.indodax_private import IndodaxPrivateReadClient, check_permissions
+from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
 
-from core.logging_setup import setup_logging  # noqa: E402
-from data.collectors.indodax_private import IndodaxPrivateReadClient, check_permissions  # noqa: E402
-from data.collectors.indodax_public import ExchangeError, IndodaxPublicClient  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 log = logging.getLogger("check_account")
 
@@ -90,7 +89,7 @@ def run() -> int:
 
     now_ms = int(time.time() * 1000)
     start_ms = now_ms - args.days * 86400 * 1000
-    report: dict = {"generated_at_utc": datetime.now(timezone.utc).isoformat(), "permissions": perms,
+    report: dict = {"generated_at_utc": datetime.now(UTC).isoformat(), "permissions": perms,
                     "balances": acct.get("balances", []), "markets": {}}
     rc = 0
     print("\nbalances (non-zero):")
@@ -119,7 +118,7 @@ def run() -> int:
 
     out_dir = ROOT / "reports" / "private"
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"account_check_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
+    out = out_dir / f"account_check_{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
     out.write_text(json.dumps(report, indent=2, default=str))
     out.chmod(0o600)
     print(f"\nreport (private, git-ignored): {out}")
