@@ -31,7 +31,8 @@ Phase 0 (package + CI) and Phase 1 (core fixes). Details and rationale:
   With a 3xATR daily stop, 0.25% risk means a position of only a few percent of equity; that is why the headline return is ~1.3%/yr.
   Choose the mode from the Phase 2 return/drawdown table, not by feel.
 - **New safety behaviour:** `cooldown_days_after_stop` (engine: `cooldown_bars`), halt now flattens (`flatten_on_halt`), private client
-  lowercases symbols (doc example is `symbol=btcidr`), bisects full pages instead of truncating, and throttles requests.
+  bisects full pages instead of truncating and throttles requests. (An early draft of this revision lowercased every symbol;
+  the official docs use UPPERCASE for openOrders/order and lowercase only for the history endpoints, so casing stays per endpoint, now test-locked.)
 - Defaults keep the original numbers reproducible: `same_bar_rotation=False`, `cooldown=0`, `sizing=fixed_fractional`.
 
 ## Strategy research status (2026-11-19)

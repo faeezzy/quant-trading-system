@@ -121,11 +121,15 @@ def test_fee_summary_effective_rate():
     assert abs(f["maker"]["effective_pct"] - 0.12) < 1e-9
 
 
-def test_open_orders_and_get_order_use_lowercase_symbol():
-    c, s = mk([FakeResp(200, []), FakeResp(200, {"orderId": "1"})])
-    c.open_orders("BTCIDR")
-    c.get_order("ETHIDR", order_id="1")
-    assert "symbol=btcidr" in s.calls[0][0] and "symbol=ethidr" in s.calls[1][0]
+def test_symbol_casing_follows_the_official_docs_per_endpoint():
+    """Docs (Trade API V2): openOrders/order = UPPERCASE (BTCIDR); order/histories and myTrades = lowercase (btcidr)."""
+    c, s = mk([FakeResp(200, []), FakeResp(200, {"orderId": "1"}), FakeResp(200, {"data": []}), FakeResp(200, {"data": []})])
+    c.open_orders("btcidr")
+    c.get_order("ethidr", order_id="1")
+    c.order_history("BTCIDR", 0, 1000)
+    c.my_trades("ETHIDR", 0, 1000)
+    assert "symbol=BTCIDR" in s.calls[0][0] and "symbol=ETHIDR" in s.calls[1][0]
+    assert "symbol=btcidr" in s.calls[2][0] and "symbol=ethidr" in s.calls[3][0]
 
 
 def test_full_page_is_bisected_not_truncated():

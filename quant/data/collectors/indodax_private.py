@@ -141,13 +141,14 @@ class IndodaxPrivateReadClient:
         return self._get("/api/v2/account", {"omitZeroBalances": str(omit_zero).lower()})
 
     def open_orders(self, symbol: str | None = None) -> list[dict]:
-        # private endpoints take lowercase symbols (official doc example: symbol=btcidr)
-        return self._get("/api/v2/openOrders", {"symbol": symbol.lower()} if symbol else None)
+        # Official docs (Trade API V2): openOrders/order take UPPERCASE symbols (e.g. BTCIDR); only the history
+        # endpoints (order/histories, myTrades) use lowercase (btcidr). Casing is per endpoint, as documented.
+        return self._get("/api/v2/openOrders", {"symbol": symbol.upper()} if symbol else None)
 
     def get_order(self, symbol: str, order_id: str | None = None, client_order_id: str | None = None) -> dict:
         if not order_id and not client_order_id:
             raise ValueError("order_id or client_order_id required")
-        p: dict = {"symbol": symbol.lower()}
+        p: dict = {"symbol": symbol.upper()}
         if order_id:
             p["orderId"] = order_id
         else:
