@@ -37,4 +37,4 @@ ignore = ["E501", "E741", "B008", "E702", "E731"]  # E702/E731: compact research
 python_version = "3.11"
 ignore_missing_imports = true
 check_untyped_defs = false
-files = ["quant/data", "quant/execution", "quant/core", "quant/backtest"]
+files = ["quant"]

@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from quant.execution.paper_broker import PaperBroker, PaperConfig
-from scripts.paper_trade import decide
+from quant.signals.decision import decide
 
 
 def test_buy_sizes_by_risk_and_persists(tmp_path):
@@ -54,3 +54,47 @@ def test_decide_rules():
     assert t == "BTCIDR"
     t, _, _ = decide(_frames(False, True), "BTCIDR")                # exit to cash
     assert t is None
+
+
+def test_halt_flattens_open_position(tmp_path):
+    b = PaperBroker(tmp_path / "p.db", PaperConfig(risk_pct=50, max_allocation=1_000_000, stop_atr_mult=0.5))
+    b.buy("BTCIDR", 100.0, 10.0, "t")
+    b.mark({"BTCIDR": 10.0})
+    assert b.state["halted"] and b.position is not None
+    res = b.enforce_halt({"BTCIDR": 10.0})
+    assert res["reason"] == "halt_flatten" and b.position is None
+
+
+def test_halt_flatten_can_be_disabled_and_is_noop_when_not_halted(tmp_path):
+    b = PaperBroker(tmp_path / "p.db", PaperConfig(flatten_on_halt=False))
+    b.buy("BTCIDR", 1_000_000_000, 30_000_000, "t")
+    assert b.enforce_halt({"BTCIDR": 1.0}) is None and b.position is not None   # not halted
+    b.state["halted"] = True
+    assert b.enforce_halt({"BTCIDR": 1.0}) is None and b.position is not None   # flatten disabled
+
+
+def test_cooldown_after_stop_blocks_reentry_then_expires(tmp_path):
+    b = PaperBroker(tmp_path / "p.db", PaperConfig(cooldown_days_after_stop=2))
+    b.buy("BTCIDR", 1_000_000_000, 30_000_000, "t", now_ts=1_000)
+    b.sell(900_000_000, "stop", now_ts=1_000)
+    assert b.buy("BTCIDR", 1_000_000_000, 30_000_000, "t", now_ts=1_000 + 86400) is None       # inside cooldown
+    assert b.buy("BTCIDR", 1_000_000_000, 30_000_000, "t", now_ts=1_000 + 2 * 86400 + 1) is not None
+
+
+def test_cooldown_not_triggered_by_non_stop_exit_and_survives_restart(tmp_path):
+    cfg = PaperConfig(cooldown_days_after_stop=2)
+    b = PaperBroker(tmp_path / "p.db", cfg)
+    b.buy("BTCIDR", 1_000_000_000, 30_000_000, "t", now_ts=1_000)
+    b.sell(1_100_000_000, "rotation_exit", now_ts=1_000)
+    assert b.buy("BTCIDR", 1_000_000_000, 30_000_000, "t", now_ts=1_001) is not None
+    b.sell(900_000_000, "stop", now_ts=2_000)
+    b2 = PaperBroker(tmp_path / "p.db", cfg)                                                    # restart
+    assert b2.buy("BTCIDR", 1_000_000_000, 30_000_000, "t", now_ts=2_100) is None
+
+
+def test_vol_target_sizing_in_broker(tmp_path):
+    b = PaperBroker(tmp_path / "p.db", PaperConfig(sizing="vol_target", target_vol_pct=15, max_allocation=10**9,
+                                                   initial_equity=1_000_000, taker_fee_pct=0.0, slippage_pct=0.0))
+    p = b.buy("BTCIDR", 1_000_000_000, 30_000_000, "t")       # ATR 3% of price
+    notional = p["qty"] * p["entry"]
+    assert 200_000 < notional < 300_000                          # ~26% of equity, not the ~2.6% fixed-risk size

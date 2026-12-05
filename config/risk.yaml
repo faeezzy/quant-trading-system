@@ -13,3 +13,9 @@ max_drawdown_pct_of_initial: 5.0
 leverage: 0
 
 skip_trade_if_min_order_exceeds_risk: true
+
+# --- added in the Phase 1 revision (defaults keep the original behaviour) ---
+sizing: fixed_fractional       # fixed_fractional | vol_target (quant/portfolio/sizing.py)
+target_vol_pct: 15             # annualised, used only when sizing: vol_target
+cooldown_days_after_stop: 0    # block new entries after a stop-out; choose from the Phase 2 report, not by feel
+flatten_on_halt: true          # drawdown halt also closes the open position

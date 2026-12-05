@@ -45,6 +45,7 @@ READ_ONLY_PATHS = frozenset({
     "/api/v2/myTrades",
 })
 MAX_WINDOW_MS = 7 * 24 * 3600 * 1000
+MIN_SPLIT_MS = 1000  # never bisect below one second
 
 
 def sign(secret: str, query: str) -> str:
@@ -61,6 +62,7 @@ class IndodaxPrivateReadClient:
         max_retries: int = 3,
         backoff_base: float = 1.0,
         recv_window: int = 5000,
+        min_interval: float = 0.5,
         session: requests.Session | None = None,
         clock=time.time,
         sleep=time.sleep,
@@ -73,6 +75,8 @@ class IndodaxPrivateReadClient:
         self.base = base.rstrip("/")
         self.timeout, self.max_retries, self.backoff_base = timeout, max_retries, backoff_base
         self.recv_window = recv_window
+        self.min_interval = min_interval
+        self._last_call: float | None = None
         self.session = session or requests.Session()
         self._clock, self._sleep = clock, sleep
         self._server_time_ms = server_time_ms  # callable returning exchange ms; used to fix skew
@@ -89,12 +93,21 @@ class IndodaxPrivateReadClient:
     def _now_ms(self) -> int:
         return int(self._clock() * 1000) + self._offset_ms
 
+    def _throttle(self) -> None:
+        now = self._clock()
+        if self._last_call is not None:
+            wait = self.min_interval - (now - self._last_call)
+            if wait > 0:
+                self._sleep(wait)
+        self._last_call = self._clock()
+
     def _get(self, path: str, params: dict | None = None) -> Any:
         if path not in READ_ONLY_PATHS:
             raise PermissionError(f"path {path!r} is not in the read-only allowlist")
         resynced = False
         last_err: Exception | None = None
         for attempt in range(self.max_retries + 1):
+            self._throttle()
             q = dict(params or {})
             q["timestamp"] = self._now_ms()
             q["recvWindow"] = self.recv_window
@@ -128,29 +141,42 @@ class IndodaxPrivateReadClient:
         return self._get("/api/v2/account", {"omitZeroBalances": str(omit_zero).lower()})
 
     def open_orders(self, symbol: str | None = None) -> list[dict]:
-        return self._get("/api/v2/openOrders", {"symbol": symbol} if symbol else None)
+        # private endpoints take lowercase symbols (official doc example: symbol=btcidr)
+        return self._get("/api/v2/openOrders", {"symbol": symbol.lower()} if symbol else None)
 
     def get_order(self, symbol: str, order_id: str | None = None, client_order_id: str | None = None) -> dict:
         if not order_id and not client_order_id:
             raise ValueError("order_id or client_order_id required")
-        p: dict = {"symbol": symbol}
+        p: dict = {"symbol": symbol.lower()}
         if order_id:
             p["orderId"] = order_id
         else:
             p["origClientOrderId"] = client_order_id
         return self._get("/api/v2/order", p)
 
+    def _fetch_window(self, path: str, symbol: str, start_ms: int, end_ms: int, limit: int) -> list[dict]:
+        """One window; if the page comes back full, bisect until every sub-window is under the limit.
+
+        A full page means rows may have been cut off, and we do not know the exchange's cursor field names,
+        so halving the time range is the safe way to be sure nothing is missing. Raises instead of truncating."""
+        body = self._get(path, {"symbol": symbol, "startTime": start_ms, "endTime": end_ms, "limit": limit, "sort": "asc"})
+        rows = body.get("data", []) if isinstance(body, dict) else body
+        if len(rows) < limit:
+            return rows
+        if end_ms - start_ms < MIN_SPLIT_MS:
+            raise ExchangeError(f"{path} {symbol}: {limit} rows within {end_ms - start_ms} ms; cannot page without truncating")
+        mid = (start_ms + end_ms) // 2
+        log.warning("page full; splitting window", extra={"ctx": {"path": path, "symbol": symbol, "start": start_ms, "end": end_ms}})
+        return (self._fetch_window(path, symbol, start_ms, mid, limit)
+                + self._fetch_window(path, symbol, mid + 1, end_ms, limit))
+
     def _windowed(self, path: str, symbol: str, start_ms: int, end_ms: int, limit: int) -> list[dict]:
-        """Walks [start, end] in <=7-day chunks (documented max range)."""
+        """Walks [start, end] in <=7-day chunks (documented max range), splitting any chunk that fills a page."""
         out: list[dict] = []
         s = start_ms
         while s < end_ms:
             e = min(s + MAX_WINDOW_MS - 1, end_ms)
-            body = self._get(path, {"symbol": symbol, "startTime": s, "endTime": e, "limit": limit, "sort": "asc"})
-            rows = body.get("data", []) if isinstance(body, dict) else body
-            if len(rows) >= limit:
-                log.warning("page full; results may be truncated", extra={"ctx": {"path": path, "symbol": symbol, "start": s}})
-            out.extend(rows)
+            out.extend(self._fetch_window(path, symbol, s, e, limit))
             s = e + 1
         return out
 

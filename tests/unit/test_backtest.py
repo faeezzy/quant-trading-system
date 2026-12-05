@@ -105,3 +105,33 @@ def test_metrics_basic():
     res = run({"X": df}, cfg())
     m = metrics(res, 1_000_000)
     assert m["trades"] == 1 and m["win_rate"] == 0 and m["net_pnl"] == pytest.approx(-2500, abs=1)
+
+
+def _stop_then_resignal_bars():
+    """Signal persists on every bar (like D2's weekly pick). Bar 2 stops the first trade out."""
+    rows = [(100, 101, 99, 100), (100, 101, 99, 100), (100, 100, 80, 85)] + [(85, 86, 84, 85)] * 8
+    df = bars(rows)
+    df["signal"] = True
+    return df
+
+
+def test_reentry_immediately_after_stop_when_no_cooldown():
+    res = run({"X": _stop_then_resignal_bars()}, cfg(max_hold_bars=3))
+    assert res.trades.iloc[0].reason == "stop"
+    assert len(res.trades) >= 2                       # original behaviour: re-enters right away
+    assert res.trades.iloc[1].entry_time - res.trades.iloc[0].exit_time == 3600
+
+
+def test_cooldown_delays_reentry_after_stop():
+    res = run({"X": _stop_then_resignal_bars()}, cfg(max_hold_bars=3, cooldown_bars=4))
+    assert res.trades.iloc[0].reason == "stop"
+    gap_bars = (res.trades.iloc[1].entry_time - res.trades.iloc[0].exit_time) // 3600
+    assert gap_bars >= 4
+
+
+def test_cooldown_applies_only_to_stops_not_other_exits():
+    df = bars([(100, 101, 99, 100)] * 10)
+    df["signal"] = True
+    res = run({"X": df}, cfg(max_hold_bars=2, cooldown_bars=5))
+    assert set(res.trades.reason) <= {"max_hold", "end_of_data"}
+    assert (res.trades.reason == "max_hold").sum() >= 2   # max_hold exits do not trigger the cooldown

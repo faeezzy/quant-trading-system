@@ -119,3 +119,36 @@ def test_fee_summary_effective_rate():
     f = fee_summary(trades)
     assert f["taker"]["fills"] == 2 and abs(f["taker"]["effective_pct"] - 0.3) < 1e-9
     assert abs(f["maker"]["effective_pct"] - 0.12) < 1e-9
+
+
+def test_open_orders_and_get_order_use_lowercase_symbol():
+    c, s = mk([FakeResp(200, []), FakeResp(200, {"orderId": "1"})])
+    c.open_orders("BTCIDR")
+    c.get_order("ETHIDR", order_id="1")
+    assert "symbol=btcidr" in s.calls[0][0] and "symbol=ethidr" in s.calls[1][0]
+
+
+def test_full_page_is_bisected_not_truncated():
+    # limit=2: the first window returns 2 rows (full) -> split into two halves returning 1 row each
+    c, s = mk([FakeResp(200, {"data": [{"a": 1}, {"a": 2}]}),
+               FakeResp(200, {"data": [{"a": 1}]}), FakeResp(200, {"data": [{"a": 2}]})])
+    rows = c.my_trades("BTCIDR", 0, 10_000, limit=2)
+    assert [r["a"] for r in rows] == [1, 2]
+    assert len(s.calls) == 3
+
+
+def test_full_page_that_cannot_be_split_raises():
+    full = {"data": [{"a": 1}, {"a": 2}]}
+    c, _ = mk([FakeResp(200, full)] * 3)
+    with pytest.raises(ExchangeError, match="truncating"):
+        c.my_trades("BTCIDR", 0, 500, limit=2)      # window narrower than the minimum split
+
+
+def test_requests_are_throttled():
+    sleeps = []
+    s = FakeSession([FakeResp(200, []), FakeResp(200, [])])
+    c = IndodaxPrivateReadClient("KEYXXXX1234", "SECRET", session=s, sleep=sleeps.append,
+                                 clock=lambda: 1_000.0, min_interval=0.5)
+    c.open_orders()
+    c.open_orders()
+    assert sleeps == [0.5]                           # first call free, second waits the full interval (frozen clock)

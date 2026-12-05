@@ -44,3 +44,9 @@ data_quality:
 # type must be LIMIT or MARKET; STOP_LIMIT returns "stop_limit_not_available".
 # => stop-loss must be a locally monitored synthetic stop.
 native_stop_supported_v2: false
+
+# Fees are read from /api/pairs on every run. Taxes are not in that field: run `python -m scripts.check_account`,
+# read the effective % per role from its fills, and put it here. The model uses max(api fee, measured).
+fees:
+  measured_taker_effective_pct: null
+  measured_maker_effective_pct: null

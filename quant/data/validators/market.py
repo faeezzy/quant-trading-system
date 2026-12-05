@@ -140,3 +140,29 @@ def check_clock(server_time_ms: int, local_time_s: float, max_skew_s: float = 5.
     if abs(skew) > max_skew_s:
         r.fail(f"local clock skew {skew:.2f}s exceeds {max_skew_s}s — fix NTP before trading")
     return r
+
+
+def validate_for_decision(candles: list[dict], tf: str, now_s: int, recent_days: int = 14) -> ValidationResult:
+    """`validate_candles`, but tolerant of OLD exchange-downtime gaps.
+
+    A decision depends on recent bars. Malformed/impossible/duplicate/stale data always fails. Missing candles
+    fail only when they fall inside the last `recent_days`; older gaps are counted in metrics["old_missing"]."""
+    r = validate_candles(candles, tf, now_s)
+    step = TF_SECONDS[tf]
+    times = sorted({c["Time"] for c in candles if isinstance(c.get("Time"), int)})
+    cutoff = now_s - recent_days * 86400
+    recent_missing = old_missing = 0
+    for a, b in zip(times, times[1:], strict=False):
+        if b - a > step:
+            gap = (b - a) // step - 1
+            if b >= cutoff:
+                recent_missing += gap
+            else:
+                old_missing += gap
+    issues = [i for i in r.issues if not i.startswith("missing candles")]
+    if recent_missing:
+        issues.append(f"missing candles in the last {recent_days} days: {recent_missing}")
+    r.issues = issues
+    r.ok = not issues
+    r.metrics.update(recent_missing=recent_missing, old_missing=old_missing)
+    return r

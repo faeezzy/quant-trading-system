@@ -34,6 +34,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from quant.portfolio.sizing import SizingConfig, order_notional
 from quant.signals.trend_breakout import Costs
 
 
@@ -42,6 +43,11 @@ class BTConfig:
     initial_equity: float = 1_000_000
     max_allocation: float = 500_000
     risk_pct: float = 0.25
+    sizing: str = "fixed_fractional"       # "fixed_fractional" | "vol_target" (see quant.portfolio.sizing)
+    target_vol_pct: float = 15.0          # annualised, vol_target only
+    same_bar_rotation: bool = False       # True: a signal on the bar that schedules a forced exit may enter at the same open
+                                          # (what the paper/live runner does). False = legacy: re-enter one bar later.
+    cooldown_bars: int = 0                # bars to block NEW entries after a stop-out (0 = original behaviour)
     min_order_idr: float = 10_000
     entry: str = "taker"                  # "taker" | "maker"
     exit_mode: str = "trail"              # "trail" | "target" | "none" (stop + exit_signal only)
@@ -100,9 +106,10 @@ def run(frames: dict[str, pd.DataFrame], cfg: BTConfig) -> BTResult:
     day_key = week_key = None
     day_start = week_start = cfg.initial_equity
     block_day = block_week = None
+    cooldown_until = -1   # first bar index at which new entries are allowed again after a stop-out
 
     def close_pos(i, price, reason):
-        nonlocal cash, pos
+        nonlocal cash, pos, cooldown_until
         proceeds = pos["qty"] * price
         fee = proceeds * K[pos["sym"]]["fee_out"]
         cash += proceeds - fee
@@ -113,6 +120,8 @@ def run(frames: dict[str, pd.DataFrame], cfg: BTConfig) -> BTResult:
                        "r": pnl / pos["risk_idr"], "fees": pos["fee_in"] + fee, "bars": i - pos["i"],
                        "mfe_r": pos["qty"] * (pos["mfe"] - pos["entry"]) / pos["risk_idr"],
                        "reason": reason})
+        if reason == "stop" and cfg.cooldown_bars > 0:
+            cooldown_until = i + 1 + cfg.cooldown_bars
         pos = None
 
     for i in range(len(times)):
@@ -141,10 +150,11 @@ def run(frames: dict[str, pd.DataFrame], cfg: BTConfig) -> BTResult:
                 fill = min(pending["limit"], f["open"][i])
             if fill is not None:
                 stop = fill - cfg.stop_atr_mult * pending["atr"]
-                per_unit = (fill - stop) + fill * est_rt
-                eq = cash
-                qty = (eq * cfg.risk_pct / 100) / per_unit if per_unit > 0 else 0
-                notional = min(qty * fill, cfg.max_allocation, cash / (1 + fee_in))
+                # flat here (max 1 position), so cash == equity; use cash explicitly for both
+                notional = order_notional(
+                    SizingConfig(cfg.sizing, cfg.risk_pct, cfg.target_vol_pct, max_allocation=cfg.max_allocation,
+                                 min_order_idr=cfg.min_order_idr),
+                    equity=cash, cash=cash, fill=fill, stop=stop, atr=pending["atr"], est_round_trip=est_rt, fee_in=fee_in)
                 qty = notional / fill
                 if notional < cfg.min_order_idr or stop <= 0:
                     events.append(f"{t} skip {s}: notional {notional:,.0f} < min order or bad stop")
@@ -189,8 +199,9 @@ def run(frames: dict[str, pd.DataFrame], cfg: BTConfig) -> BTResult:
             block_week = week_key; events.append(f"{t} weekly loss limit hit")
 
         # 5) new signal -> order for next bar
-        blocked = block_day == day_key or block_week == week_key
-        if pos is None and pending is None and not blocked and i + 1 < len(times):
+        blocked = block_day == day_key or block_week == week_key or i < cooldown_until
+        can_enter = pos is None or (cfg.same_bar_rotation and bool(exit_next))
+        if can_enter and pending is None and not blocked and i + 1 < len(times):
             for s in syms:
                 if F[s]["signal"][i]:
                     pending = {"sym": s, "limit": F[s]["close"][i], "atr": F[s]["atr"][i]}

@@ -83,3 +83,28 @@ def test_pair_in_maintenance_disabled():
 def test_clock_skew():
     assert v.check_clock(1_000_000, 1000.5).ok
     assert not v.check_clock(1_000_000, 1010.0).ok
+
+
+def _candles(n, start=1_700_006_400, step=14_400):
+    return [{"Time": start + i * step, "Open": "100", "High": "101", "Low": "99", "Close": "100", "Volume": "1"}
+            for i in range(n)]
+
+
+def test_decision_validation_tolerates_old_gap_but_not_recent_gap():
+    c = _candles(400)
+    now = c[-1]["Time"] + 14_400 + 60
+    old_gap = c[:50] + c[52:]                      # 2 bars missing ~60 days before 'now'
+    ok = v.validate_for_decision(old_gap, "240", now)
+    assert ok.ok and ok.metrics["old_missing"] == 2 and ok.metrics["recent_missing"] == 0
+    recent_gap = c[:390] + c[392:]                 # 2 bars missing in the last few days
+    bad = v.validate_for_decision(recent_gap, "240", now)
+    assert not bad.ok and bad.metrics["recent_missing"] == 2
+
+
+def test_decision_validation_still_fails_stale_and_malformed():
+    c = _candles(100)
+    stale = v.validate_for_decision(c, "240", c[-1]["Time"] + 10 * 14_400)
+    assert not stale.ok and any("stale" in i for i in stale.issues)
+    broken = [dict(x) for x in c]
+    broken[10]["High"] = "50"                      # high below open/close
+    assert not v.validate_for_decision(broken, "240", c[-1]["Time"] + 14_400 + 60).ok

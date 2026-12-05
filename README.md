@@ -14,6 +14,26 @@ python -m scripts.check_markets           # live public data, BTCIDR + ETHIDR
 Exit codes: `0` all markets valid · `1` a market is DISABLED (see `!` lines) · `2` exchange unreachable.
 Each run writes `reports/market_check_<UTC>.json` with the raw exchange payloads and every validation result.
 
+## Revision log (branch `claude/revision-phase0-1`)
+Phase 0 (package + CI) and Phase 1 (core fixes). Details and rationale:
+- **Backtest/runner divergence found and made testable.** The paper runner rotates BTC->ETH on the same day (`decide`
+  returns the new target immediately). The original engine exited at the next open and only re-entered one bar later.
+  `BTConfig.same_bar_rotation=True` matches the runner; `tests/unit/test_parity.py` replays history through `quant.signals.decision`
+  and asserts identical trades (on the synthetic fixture the legacy engine disagreed on 5 of 11 entry times).
+  **The D2 numbers quoted below were produced with the legacy default (`False`) and must be re-run with `True` (Phase 2).**
+- **Runner order changed:** books -> stop -> halt -> candles -> daily decision. A candle-data problem can no longer disable the stop.
+  Candles are validated with `validate_for_decision` (stale/malformed/duplicate or a gap in the last 14 days => no decision), and the
+  decision day must be exactly the latest complete UTC day (`is_fresh`), otherwise the run fails closed.
+- **Fees come from `/api/pairs`** (`quant/costs.py`), raised to a measured effective rate if `config/exchange.yaml: fees.measured_*`
+  is set (measure it with `scripts.check_account`). Missing metadata => refuse, never guess. `scripts/backtest.py` still carries its
+  hardcoded research costs as documented fallbacks until Phase 2 rewires the research scripts.
+- **Sizing is one shared function** (`quant/portfolio/sizing.py`): `fixed_fractional` (original, default) or `vol_target`.
+  With a 3xATR daily stop, 0.25% risk means a position of only a few percent of equity; that is why the headline return is ~1.3%/yr.
+  Choose the mode from the Phase 2 return/drawdown table, not by feel.
+- **New safety behaviour:** `cooldown_days_after_stop` (engine: `cooldown_bars`), halt now flattens (`flatten_on_halt`), private client
+  lowercases symbols (doc example is `symbol=btcidr`), bisects full pages instead of truncating, and throttles requests.
+- Defaults keep the original numbers reproducible: `same_bar_rotation=False`, `cooldown=0`, `sizing=fixed_fractional`.
+
 ## Strategy research status (2026-11-19)
 17 pre-declared variants were tested on INDODAX data with conservative fills and full costs.
 - Rejected: Donchian breakout (15m/1H/4H), daily SMA200 trend, 4H mean reversion, and three Fear & Greed sentiment rules.

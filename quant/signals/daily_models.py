@@ -15,6 +15,8 @@ Benchmark            : buy-and-hold each coin from the first usable bar (one ent
 """
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -65,15 +67,15 @@ def weekly_rotation(h4: dict[str, pd.DataFrame], lookback: int = 28, sma_n: int 
     first_of_week = np.r_[True, key[1:] != key[:-1]]
     mom = pd.DataFrame({s: fr[s]["close"] / fr[s]["close"].shift(lookback) - 1 for s in syms})
     ok = pd.DataFrame({s: fr[s]["close"] > sma(fr[s]["close"], sma_n) for s in syms})
-    pick = []
+    picks: list[Any] = []
     cur = None
     for i in range(len(t)):
         if first_of_week[i]:
             row = mom.iloc[i]
             cand = row[ok.iloc[i] & (row > 0)].dropna()
             cur = cand.idxmax() if len(cand) else None
-        pick.append(cur)
-    pick = pd.Series(pick)
+        picks.append(cur)
+    pick = pd.Series(picks)
     out = {}
     for s in syms:
         d = fr[s].copy()
