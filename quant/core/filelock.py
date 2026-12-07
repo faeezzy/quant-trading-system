@@ -5,13 +5,13 @@ time. The lock is released by the OS if the process dies, so a crash can never l
 """
 from __future__ import annotations
 
-import os
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-if os.name == "nt":
+if sys.platform == "win32":
     import msvcrt
 
     def _try_lock(fh) -> bool:
