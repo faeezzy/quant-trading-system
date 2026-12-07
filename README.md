@@ -2,13 +2,13 @@
 
 Status: **Milestone 1 verified live (2026-11-19). Phase 2: private read-only client.** No orders, `trading_enabled: false`.
 
-## Quick start (Ubuntu / WSL2)
+## Quick start (Linux, macOS or native Windows; needs Python >= 3.12)
 ```bash
 bash scripts/env_check.sh                 # environment assessment (changes nothing)
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"                   # runtime pins for reproducible installs: requirements.lock
 ruff check quant scripts tests && mypy    # lint + types (also run in CI)
-python -m pytest -q                       # expect: 178 passed (all offline)
+python -m pytest -q                       # expect: 180 passed (all offline)
 python -m scripts.check_markets           # live public data, BTCIDR + ETHIDR
 ```
 Exit codes: `0` all markets valid · `1` a market is DISABLED (see `!` lines) · `2` exchange unreachable.

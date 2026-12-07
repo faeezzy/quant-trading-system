@@ -6,7 +6,6 @@ Run every hour (cron), e.g.:   5 * * * *  cd ~/quant-trading-system && .venv/bin
 from __future__ import annotations
 
 import csv
-import fcntl
 import os
 import sys
 from datetime import UTC, datetime
@@ -15,6 +14,7 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
+from quant.core.filelock import file_lock
 from quant.core.logging_setup import setup_logging
 from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
 from quant.database.candle_store import CandleStore
@@ -30,12 +30,14 @@ def main() -> int:
     if os.environ.get("TRADING_MODE", "paper") != "paper":
         print("refusing: TRADING_MODE is not 'paper'")
         return 3
-    lock = open(ROOT / "paper_trade.lock", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        print("another paper_trade instance is running; exiting")
-        return 0
+    with file_lock(ROOT / "data" / "paper_trade.lock", blocking=False) as got:
+        if not got:
+            print("another paper_trade instance is running; exiting")
+            return 0
+        return _run()
+
+
+def _run() -> int:
     setup_logging("WARNING", str(ROOT / "logs" / "paper_trade.log"))
     exch = yaml.safe_load((ROOT / "config" / "exchange.yaml").read_text())
     risk = yaml.safe_load((ROOT / "config" / "risk.yaml").read_text())

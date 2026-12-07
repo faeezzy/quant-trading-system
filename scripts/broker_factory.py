@@ -5,13 +5,13 @@ has trading enabled with withdrawal disabled (check_permissions).
 """
 from __future__ import annotations
 
-import fcntl
 import os
 from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
 
+from quant.core.filelock import file_lock
 from quant.data.collectors.indodax_private import IndodaxPrivateReadClient, check_permissions
 from quant.data.collectors.indodax_public import ExchangeError, IndodaxPublicClient
 from quant.data.collectors.indodax_trade import IndodaxTradeClient
@@ -29,13 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 @contextmanager
 def broker_lock():
     """One process at a time may read-modify-write broker state (watchdog cycle vs daily job)."""
-    (ROOT / "data").mkdir(exist_ok=True)
-    with open(ROOT / "data" / "broker.lock", "w") as fh:
-        fcntl.flock(fh, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(fh, fcntl.LOCK_UN)
+    with file_lock(ROOT / "data" / "broker.lock"):
+        yield
 
 
 def load_cfg() -> tuple[dict, dict]:
