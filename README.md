@@ -8,7 +8,7 @@ bash scripts/env_check.sh                 # environment assessment (changes noth
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"                   # runtime pins for reproducible installs: requirements.lock
 ruff check quant scripts tests && mypy    # lint + types (also run in CI)
-python -m pytest -q                       # expect: 180 passed (all offline)
+python -m pytest -q                       # expect: 186 passed (all offline)
 python -m scripts.check_markets           # live public data, BTCIDR + ETHIDR
 ```
 Exit codes: `0` all markets valid · `1` a market is DISABLED (see `!` lines) · `2` exchange unreachable.
@@ -50,6 +50,16 @@ Phase 0 (package + CI) and Phase 1 (core fixes). Details and rationale:
   - Weak years: 2022 and 2026.
   - Not CANDIDATE under spec 12.4, because 75 trades is fewer than 200 (low turnover by design).
   - At 0.25% risk it makes about 1.3%/yr with max DD about 3%. Sharpe is about 1.1 at any risk level.
+
+## Real-data results so far (run on 2026-12-09, INDODAX BTC/ETH, 2023-12 to 2026-12)
+- **D2 weekly rotation:** all 10 variants REJECT. 18-22 trades, trial-adjusted p ~0.999, best CAGR 2.9% at maxDD 8%.
+  The earlier "PROMISING / Sharpe 1.1" claim does NOT reproduce on this data; treat it as withdrawn.
+- **Daily lane (3 hypotheses):** all REJECT with ~200 trades each, expR -0.08 to -0.18, PF 0.37-0.80, worse with fees x2.
+  Costs of ~0.5-0.7% per round trip exceed what daily moves pay. No daily-trading edge exists in this data.
+- **Benchmarks (same window):** buy-and-hold BTC+ETH CAGR -0.22%, maxDD -64%; naive SMA100 filter CAGR 11%, maxDD -31%,
+  Sharpe 0.51 (t-stat ~0.9: not statistically distinguishable from luck over 3 years).
+- **Trend-hold lane (`scripts.research_trend_lane`):** declared after seeing the benchmark, so it is judged with the
+  trial-adjusted bar; run it before building any paper lane for it.
 
 ## Phase 2: honest research tooling
 ```bash
