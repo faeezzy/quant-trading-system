@@ -1,7 +1,7 @@
 """Phase 3: evaluate the three pre-declared daily hypotheses on real 4H candles (needs scripts.backfill first).
 
 Run:  python -m scripts.research_daily_lane
-Output: stdout + reports/daily_lane_<UTC>.json. Declares into data/ledger.db BEFORE running (re-runs are free; any
+Output: stdout + reports/daily_lane_<UTC>.json. Declares into data/research_ledger.db BEFORE running (re-runs are free; any
 parameter change is a new trial and raises the multiple-testing penalty).
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ def main() -> int:
     if any(df.empty for df in h4.values()):
         print("no 4H candles: run  python -m scripts.backfill  first")
         return 1
-    rep = run_lane(h4, Ledger(ROOT / "data" / "ledger.db"))
+    rep = run_lane(h4, Ledger(ROOT / "data" / "research_ledger.db"))
     for k, r in rep["results"].items():
         m = r["metrics"]
         print(f"{k:<16} trades={m['trades']:<4} expR={m.get('expectancy_r')} PF={m.get('profit_factor')} "
