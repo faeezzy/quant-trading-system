@@ -8,7 +8,7 @@ bash scripts/env_check.sh                 # environment assessment (changes noth
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"                   # runtime pins for reproducible installs: requirements.lock
 ruff check quant scripts tests && mypy    # lint + types (also run in CI)
-python -m pytest -q                       # expect: 186 passed (all offline)
+python -m pytest -q                       # expect: 191 passed (all offline)
 python -m scripts.check_markets           # live public data, BTCIDR + ETHIDR
 ```
 Exit codes: `0` all markets valid · `1` a market is DISABLED (see `!` lines) · `2` exchange unreachable.
@@ -60,6 +60,11 @@ Phase 0 (package + CI) and Phase 1 (core fixes). Details and rationale:
   Sharpe 0.51 (t-stat ~0.9: not statistically distinguishable from luck over 3 years).
 - **Trend-hold lane (`scripts.research_trend_lane`):** declared after seeing the benchmark, so it is judged with the
   trial-adjusted bar; run it before building any paper lane for it.
+- **Wide combination search (`scripts.research_search`):** 1,392 indicator combinations (16 conditions, up to 3 at once,
+  equal-weight or single-coin) searched on the first 70% of days only; the top-1 by train Sharpe is tested ONCE on the
+  locked last 30%. The holdout is single-use (the ledger refuses a second look for the same data window). A null run on
+  block-shuffled returns shows how good the best train Sharpe looks by luck alone. Expect REJECT unless a combination
+  clearly beats that luck level AND survives the holdout.
 
 ## Phase 2: honest research tooling
 ```bash
